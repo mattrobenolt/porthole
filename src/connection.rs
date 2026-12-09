@@ -285,7 +285,9 @@ async fn spawn_master(host: &str) -> io::Result<Child> {
     let Some(socket) = master_socket(host) else {
         return Err(io::Error::other("cannot determine master socket path"));
     };
-    let remote_sock = home.join(".porthole.sock");
+    // The remote's home can differ from ours (/Users vs /home), so ask it.
+    let remote_home = remote_home(host).await.unwrap_or_else(|| home.clone());
+    let remote_sock = remote_home.join(".porthole.sock");
     let local_sock = home.join(".porthole.d").join(format!("{host}.sock"));
 
     Command::new("ssh")
@@ -312,6 +314,28 @@ async fn spawn_master(host: &str) -> io::Result<Child> {
         .spawn()
 }
 
+/// The remote user's $HOME, or None if it can't be read (the caller
+/// falls back to the local home, the old behaviour).
+async fn remote_home(host: &str) -> Option<PathBuf> {
+    let out = timeout(
+        Duration::from_secs(10),
+        Command::new("ssh")
+            .args(["-o", "BatchMode=yes", host, "printf %s \"$HOME\""])
+            .kill_on_drop(true)
+            .output(),
+    )
+    .await
+    .ok()?
+    .ok()?;
+    parse_remote_home(&out.status.success().then_some(out.stdout)?)
+}
+
+/// An absolute path from `printf %s "$HOME"` output, else None.
+fn parse_remote_home(stdout: &[u8]) -> Option<PathBuf> {
+    let s = std::str::from_utf8(stdout).ok()?.trim();
+    s.starts_with('/').then(|| PathBuf::from(s))
+}
+
 /// Sleep for `duration`, but wake every `CANCEL_TICK` to check the
 /// cancel flag. Returns `true` if cancelled, `false` if the full
 /// duration elapsed. Without tokio::select! (the macros feature is
@@ -326,4 +350,28 @@ async fn cancellable_sleep(duration: Duration, cancel: &AtomicBool) -> bool {
         elapsed += CANCEL_TICK;
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_remote_home;
+    use std::path::PathBuf;
+
+    #[test]
+    fn parses_absolute_home() {
+        assert_eq!(
+            parse_remote_home(b"/Users/alice"),
+            Some(PathBuf::from("/Users/alice"))
+        );
+        assert_eq!(
+            parse_remote_home(b"/home/alice\n"),
+            Some(PathBuf::from("/home/alice"))
+        );
+    }
+
+    #[test]
+    fn rejects_empty_or_relative() {
+        assert_eq!(parse_remote_home(b""), None);
+        assert_eq!(parse_remote_home(b"alice"), None);
+    }
 }
