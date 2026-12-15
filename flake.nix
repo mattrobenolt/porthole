@@ -6,6 +6,10 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    mbx = {
+      url = "github:jdx/mr-boxington";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -13,6 +17,7 @@
       self,
       flake-parts,
       nixpkgs,
+      mbx,
       rust-overlay,
       ...
     }:
@@ -38,6 +43,7 @@
             inherit system;
             overlays = [ (import rust-overlay) ];
           };
+          mbxPackage = mbx.packages.${system}.mbx;
 
           rust = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
 
@@ -123,7 +129,12 @@
               just
               pinact
               zizmor
+              mbxPackage
             ];
+
+            shellHook = ''
+              export PATH="${mbxPackage}/libexec/mbx:$PATH"
+            '';
           };
         };
     };

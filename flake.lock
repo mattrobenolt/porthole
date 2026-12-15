@@ -18,6 +18,26 @@
         "type": "github"
       }
     },
+    "mbx": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797368247,
+        "narHash": "sha256-bFSxVRp6TRsnCJdGbodjlT2CYeLLAMLtPJ1d1b6pQeo=",
+        "owner": "jdx",
+        "repo": "mr-boxington",
+        "rev": "e591fc2e97685443d0d24d58ea29f0174add2b06",
+        "type": "github"
+      },
+      "original": {
+        "owner": "jdx",
+        "repo": "mr-boxington",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796087880,
@@ -52,6 +72,7 @@
     "root": {
       "inputs": {
         "flake-parts": "flake-parts",
+        "mbx": "mbx",
         "nixpkgs": "nixpkgs",
         "rust-overlay": "rust-overlay"
       }
