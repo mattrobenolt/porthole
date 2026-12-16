@@ -657,10 +657,22 @@ fn parse_lsof_local_port(line: &str) -> Option<u16> {
 }
 
 /// Something is listening on 127.0.0.1:port.
+/// A loopback connect answers in microseconds, listener or not, on a
+/// normal kernel. WSL2 mirrored networking silently drops the SYN to a
+/// closed 127.0.0.1 port, so an unbounded connect hangs for the full
+/// SYN-retry window (~127s) and stalls every sniffed callback that long.
+/// Treat no answer within LOCAL_PROBE_TIMEOUT as "not listening".
+const LOCAL_PROBE_TIMEOUT: Duration = Duration::from_millis(500);
+
 async fn local_listening(port: u16) -> bool {
-    TcpStream::connect((Ipv4Addr::LOCALHOST, port))
-        .await
-        .is_ok()
+    matches!(
+        timeout(
+            LOCAL_PROBE_TIMEOUT,
+            TcpStream::connect((Ipv4Addr::LOCALHOST, port))
+        )
+        .await,
+        Ok(Ok(_))
+    )
 }
 
 /// Poll until the tunnel's local port accepts connections. Connecting to
